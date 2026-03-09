@@ -140,17 +140,26 @@
         import { getFirestore, collection, addDoc, onSnapshot, query } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
         import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 
-        // Pastikan variabel lingkungan tersedia atau gunakan default untuk testing
-        const firebaseConfigStr = typeof __firebase_config !== 'undefined' ? __firebase_config : '{}';
-        const firebaseConfig = JSON.parse(firebaseConfigStr);
-        
-        const app = initializeApp(firebaseConfig);
-        const db = getFirestore(app);
-        const auth = getAuth(app);
+        // Inisialisasi Firebase dengan proteksi error
+        let db, auth;
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'rri-presensi-manado';
 
+        try {
+            const firebaseConfigStr = typeof __firebase_config !== 'undefined' ? __firebase_config : '{}';
+            const firebaseConfig = JSON.parse(firebaseConfigStr);
+            
+            if (Object.keys(firebaseConfig).length > 0) {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+            } else {
+                console.warn("Firebase config is empty. Features will be limited.");
+            }
+        } catch (e) {
+            console.error("Firebase init failed:", e);
+        }
+
         const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyN_OfL1SspcZFsZ4gtB3D89jdCi2kkdEJ_6hz1DUDCGmp0yX_NaDHvOJUNWWxBQohkhQ/exec"; 
-        
         const fixedLat = "1.4814576265808002";
         const fixedLng = "124.85062512679279";
         const googleMapsLink = `https://www.google.com/maps/search/?api=1&query=${fixedLat},${fixedLng}`;
@@ -163,6 +172,7 @@
         let stream = null;
 
         const initAuth = async () => {
+            if (!auth) return;
             try {
                 if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
                     await signInWithCustomToken(auth, __initial_auth_token);
@@ -171,16 +181,17 @@
                 }
             } catch (error) { 
                 console.error("Auth error:", error); 
-                showToast("Gagal menyambungkan ke server Auth", "error");
             }
         };
 
-        onAuthStateChanged(auth, (user) => {
-            if (user) {
-                userAuthenticated = true;
-                listenToAttendance();
-            }
-        });
+        if (auth) {
+            onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    userAuthenticated = true;
+                    listenToAttendance();
+                }
+            });
+        }
 
         window.addEventListener('load', () => {
             initAuth();
@@ -197,45 +208,47 @@
                     stream.getTracks().forEach(track => track.stop());
                 }
                 
-                const tryGetUserMedia = async (opts) => {
-                    return await navigator.mediaDevices.getUserMedia(opts);
+                const constraints = {
+                    video: { 
+                        facingMode: 'user',
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    }
                 };
 
+                // Coba akses kamera dengan fallback
                 try {
-                    stream = await tryGetUserMedia({ 
-                        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } } 
-                    });
+                    stream = await navigator.mediaDevices.getUserMedia(constraints);
                 } catch (e) {
-                    stream = await tryGetUserMedia({ video: true });
+                    console.warn("Primary camera failed, trying simple video constraint");
+                    stream = await navigator.mediaDevices.getUserMedia({ video: true });
                 }
                 
                 const videoEl = document.getElementById('video');
                 videoEl.srcObject = stream;
                 
                 videoEl.onloadedmetadata = () => {
-                    videoEl.play().catch(e => console.error("Video play failed:", e));
+                    videoEl.play().catch(e => console.error("Video play error:", e));
                 };
 
             } catch (err) { 
                 console.error("Camera access error:", err);
-                showToast("Akses kamera ditolak atau tidak ditemukan.", "error"); 
+                showToast("Kamera tidak tersedia atau izin ditolak.", "error"); 
             }
         }
 
         function listenToAttendance() {
-            if (!userAuthenticated) return;
+            if (!userAuthenticated || !db) return;
             if (unsubscribe) unsubscribe();
 
-            // Guard: Pastikan path sesuai aturan Firestore di Canvas
-            const colPath = ['artifacts', appId, 'public', 'data', 'attendance'];
-            const colRef = collection(db, ...colPath);
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'attendance');
             
             unsubscribe = onSnapshot(colRef, (snapshot) => {
                 attendanceData = snapshot.docs.map(doc => doc.data());
                 attendanceData.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
                 renderRecap();
             }, (error) => {
-                console.error("Firestore Listen error:", error);
+                console.error("Firestore error:", error);
             });
         }
 
@@ -279,6 +292,8 @@
 
         window.takeSnapshot = () => {
             const video = document.getElementById('video');
+            if (!video.videoWidth) return showToast("Kamera belum siap", "error");
+
             const canvas = document.getElementById('canvas');
             const ctx = canvas.getContext('2d');
             
@@ -305,7 +320,7 @@
             ctx.font = "bold 16px Arial";
             ctx.fillText(`📍 Koordinat: ${fixedLat}, ${fixedLng}`, 30, 780);
             
-            capturedBase64 = canvas.toDataURL('image/jpeg', 0.85);
+            capturedBase64 = canvas.toDataURL('image/jpeg', 0.8);
             const preview = document.getElementById('photoPreview');
             preview.src = capturedBase64;
             preview.style.display = 'block';
@@ -326,8 +341,6 @@
         };
 
         window.submitAbsence = async (status) => {
-            if (!userAuthenticated) return showToast("Gagal autentikasi", "error");
-
             const name = document.getElementById('nameInput').value.trim();
             if (!name) return showToast("Masukkan Nama Pegawai!", "error");
             if (!capturedBase64) return showToast("Ambil Foto Terlebih Dahulu!", "error");
@@ -343,12 +356,14 @@
                 foto: capturedBase64,
                 lokasi: googleMapsLink,
                 driveFolder: driveFolderLink,
-                userId: auth.currentUser?.uid || "anon"
+                userId: auth?.currentUser?.uid || "anon"
             };
 
             try {
-                const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'attendance');
-                await addDoc(colRef, data);
+                if (db) {
+                    const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'attendance');
+                    await addDoc(colRef, data);
+                }
 
                 if (SCRIPT_URL) {
                     const formData = new URLSearchParams();
@@ -360,15 +375,16 @@
                     formData.append('drive_folder', data.driveFolder);
                     formData.append('foto', data.foto.split(',')[1]); 
 
-                    fetch(SCRIPT_URL, { method: 'POST', body: formData, mode: 'no-cors' }).catch(e => {});
+                    fetch(SCRIPT_URL, { method: 'POST', body: formData, mode: 'no-cors' })
+                        .catch(e => console.error("Sheet error:", e));
                 }
 
                 showToast("Presensi " + status + " Berhasil!");
                 document.getElementById('nameInput').value = "";
                 retakePhoto();
             } catch (e) { 
-                console.error(e);
-                showToast("Gagal menyimpan data ke database", "error"); 
+                console.error("Submit error:", e);
+                showToast("Gagal menyimpan data.", "error"); 
             }
         };
 
