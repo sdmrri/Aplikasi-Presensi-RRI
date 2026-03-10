@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>e-Presensi RRI Manado</title>
+    <title>e-Presensi RRI Manado & SP</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
@@ -15,17 +15,21 @@
         .video-wrapper {
             position: relative;
             width: 100%;
-            aspect-ratio: 1/1;
+            aspect-ratio: 1/1; /* Menjaga kontainer tetap kotak sempurna */
             border-radius: 24px;
             overflow: hidden;
             background: #0f172a;
             box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
         #video {
             width: 100%;
             height: 100%;
-            object-fit: cover;
-            transform: scaleX(-1);
+            /* object-fit: cover memastikan gambar memenuhi area tanpa melebar ke samping */
+            object-fit: cover; 
+            transform: scaleX(-1); /* Mirror view */
         }
         .captured-photo {
             width: 100%;
@@ -41,91 +45,134 @@
             bottom: 12px;
             left: 12px;
             right: 12px;
-            background: rgba(0, 0, 0, 0.5);
+            background: rgba(0, 0, 0, 0.6);
             backdrop-filter: blur(4px);
             color: white;
-            padding: 8px 12px;
+            padding: 10px;
             border-radius: 12px;
             font-size: 11px;
             font-weight: 600;
             pointer-events: none;
             text-align: center;
         }
+        #loadingOverlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            z-index: 1000;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+        .success-animation {
+            animation: bounceIn 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+        @keyframes bounceIn {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.05); opacity: 1; }
+            70% { transform: scale(0.9); }
+            100% { transform: scale(1); }
+        }
     </style>
 </head>
 <body class="text-slate-900 antialiased">
+
+    <!-- Loading & Success Screen -->
+    <div id="loadingOverlay">
+        <div id="spinner" class="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-4"></div>
+        <div id="successContent" class="hidden success-animation">
+            <div class="w-20 h-20 bg-emerald-500 rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg shadow-emerald-200">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
+                </svg>
+            </div>
+            <h2 class="text-2xl font-black text-slate-800">Presensi Berhasil!</h2>
+            <p class="text-slate-500 font-medium mt-1">Data lokasi telah tercatat</p>
+        </div>
+        <p id="loadingText" class="text-sm font-bold text-slate-600">Memproses...</p>
+    </div>
 
     <div id="app" class="max-w-md mx-auto min-h-screen flex flex-col pb-20">
         <!-- Header -->
         <header class="bg-white/80 backdrop-blur-md sticky top-0 z-50 px-6 py-5 border-b border-blue-50 flex justify-between items-center">
             <div class="flex items-center gap-3">
-                <div class="w-12 h-10 flex items-center justify-center overflow-hidden">
-                    <img src="https://lh3.googleusercontent.com/d/1UxSp_9U6A4wiDz-GarFhM31m3Ynrmdus" alt="Logo RRI" class="h-full w-auto object-contain" onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\'w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white font-black\'>R</div>';">
-                </div>
+                <img id="logoSource" src="https://lh3.googleusercontent.com/d/1UxSp_9U6A4wiDz-GarFhM31m3Ynrmdus" alt="Logo RRI" class="h-10 w-auto object-contain" crossorigin="anonymous">
                 <div>
                     <h1 id="pageTitle" class="text-sm font-extrabold text-blue-900 leading-none">e-Presensi</h1>
-                    <p class="text-[9px] font-bold text-blue-400 uppercase tracking-widest mt-1">RRI Manado</p>
+                    <p class="text-[9px] font-bold text-blue-400 uppercase tracking-widest mt-1">LPP RRI Manado</p>
                 </div>
             </div>
-            <button id="toggleViewBtn" onclick="toggleView()" class="p-2 bg-slate-100 rounded-xl text-slate-600 hover:bg-blue-100 hover:text-blue-600 transition-all">
-                <svg id="recapIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                <svg id="backIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
+            <button onclick="toggleView()" class="p-2 bg-slate-100 rounded-xl text-slate-600 hover:bg-blue-100 transition-all">
+                <svg id="recapIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                <svg id="backIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
             </button>
         </header>
 
-        <!-- Tampilan Utama: Presensi -->
-        <main id="presensiView" class="px-6 py-6 space-y-6">
+        <!-- Tampilan Utama -->
+        <main id="presensiView" class="px-6 py-6 space-y-5">
             <div class="space-y-4">
-                <label class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Nama Pegawai</label>
-                <input type="text" id="nameInput" placeholder="Ketik nama lengkap Anda" class="w-full bg-white px-5 py-4 rounded-2xl border border-slate-200 font-bold outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-slate-300 transition-all">
+                <!-- Dropdown Pemilihan Lokasi -->
+                <div>
+                    <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Lokasi Tugas</label>
+                    <select id="locationSelect" onchange="updateLocationUI()" class="w-full bg-white px-4 py-4 rounded-xl border border-slate-200 font-bold text-sm outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition-all appearance-none cursor-pointer">
+                        <option value="LPP RRI Manado" data-addr="FVJ2+G78, Tikala Ares, Kec. Tikala, Kota Manado, Sulawesi Utara" data-map="https://www.google.com/maps?q=1.4814576,124.8506251">LPP RRI Manado</option>
+                        <option value="LPP RRI SP Talaud" data-addr="Pulau Karakelong, Kepulauan Talaud" data-map="https://maps.app.goo.gl/rUMtVpbouYzPtgNr8">LPP RRI SP Talaud</option>
+                        <option value="LPP RRI SP Miangas" data-addr="Miangas, Kec. Miangas, Kepulauan Talaud" data-map="https://maps.app.goo.gl/7PQHe5UYUg9DxoMGA">LPP RRI SP Miangas</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Identitas Pegawai</label>
+                    <input type="text" id="nameInput" oninput="filterPersonalHistory()" placeholder="Ketik Nama Lengkap" class="w-full bg-white px-4 py-4 rounded-xl border border-slate-200 font-bold outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition-all">
+                </div>
             </div>
 
             <div class="video-wrapper">
                 <video id="video" autoplay playsinline muted></video>
-                <img id="photoPreview" class="captured-photo" alt="Preview Foto">
+                <img id="photoPreview" class="captured-photo" alt="Preview">
                 
-                <div id="timeOverlay" class="timestamp-overlay">
-                    <div id="timeStamp">--:--:--</div>
-                    <div id="locationLabel" class="text-[10px] text-emerald-300 mt-1 font-medium">📍 LPP RRI MANADO</div>
-                </div>
-
-                <div id="captureAction" class="absolute bottom-6 left-0 right-0 flex justify-center">
-                    <button id="snapBtn" onclick="takeSnapshot()" class="w-16 h-16 bg-white rounded-full border-4 border-white/30 flex items-center justify-center active:scale-90 transition-transform shadow-2xl">
-                        <div class="w-12 h-12 border-2 border-blue-600 rounded-full"></div>
-                    </button>
+                <div class="timestamp-overlay">
+                    <div id="timeStamp" class="text-lg font-bold">--:--:--</div>
+                    <div id="liveAddr" class="text-[9px] text-emerald-400 mt-1 uppercase tracking-tight">📍 Memperbarui Lokasi...</div>
                 </div>
             </div>
 
-            <button id="retakeBtn" onclick="retakePhoto()" class="hidden w-full py-3 text-sm font-bold text-blue-600 bg-blue-50 rounded-xl transition-all">Ambil Ulang Foto</button>
-
             <div class="grid grid-cols-2 gap-4">
-                <button id="btnMasuk" onclick="submitAbsence('Masuk')" class="btn-gradient py-5 rounded-2xl text-white font-black shadow-lg active:scale-95 transition-all">MASUK</button>
-                <button id="btnPulang" onclick="submitAbsence('Pulang')" class="bg-slate-900 py-5 rounded-2xl text-white font-black shadow-lg active:scale-95 transition-all">PULANG</button>
+                <button onclick="handlePresence('Masuk')" class="btn-gradient py-5 rounded-2xl text-white font-black shadow-lg active:scale-95 transition-all">ABSEN MASUK</button>
+                <button onclick="handlePresence('Pulang')" class="bg-slate-900 py-5 rounded-2xl text-white font-black shadow-lg active:scale-95 transition-all">ABSEN PULANG</button>
+            </div>
+
+            <div class="mt-2">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest">Riwayat <span id="historyCount" class="text-blue-500 font-bold">0</span></h3>
+                </div>
+                <div id="personalHistory" class="space-y-3 max-h-64 overflow-y-auto pr-1">
+                    <p class="text-center text-[10px] text-slate-400 py-4 italic">Masukkan nama untuk mencari riwayat</p>
+                </div>
             </div>
         </main>
 
-        <!-- Tampilan Rekapitulasi -->
+        <!-- Tampilan Rekap -->
         <main id="recapView" class="px-6 py-6 space-y-6 hidden">
             <div class="flex justify-between items-center">
-                <h2 class="text-lg font-extrabold text-slate-800 tracking-tight">Data Presensi</h2>
-                <button onclick="downloadCSV()" class="text-[10px] font-black bg-emerald-100 text-emerald-700 px-3 py-1.5 rounded-lg uppercase tracking-wider hover:bg-emerald-200 transition-colors">Unduh CSV</button>
+                <h2 class="text-lg font-black text-slate-800">Laporan Kehadiran</h2>
+                <button onclick="downloadCSV()" class="text-[10px] font-black bg-emerald-100 text-emerald-700 px-4 py-2 rounded-xl border border-emerald-200">Export CSV</button>
             </div>
             <div class="bg-white rounded-2xl border border-slate-100 overflow-hidden shadow-sm overflow-x-auto">
-                <table class="w-full text-left border-collapse min-w-[450px]">
-                    <thead class="bg-slate-50 border-b border-slate-100">
-                        <tr>
-                            <th class="px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Nama</th>
-                            <th class="px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</th>
-                            <th class="px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Waktu</th>
-                            <th class="px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Aksi</th>
+                <table class="w-full text-left border-collapse min-w-[550px]">
+                    <thead class="bg-slate-50 border-b">
+                        <tr class="text-[10px] font-black text-slate-400 uppercase">
+                            <th class="px-4 py-3 tracking-widest">Pegawai & Lokasi</th>
+                            <th class="px-4 py-3 tracking-widest">Status</th>
+                            <th class="px-4 py-3 tracking-widest">Waktu</th>
+                            <th class="px-4 py-3 tracking-widest text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody id="recapBody" class="text-xs font-bold text-slate-700">
-                        <tr><td colspan="4" class="px-4 py-8 text-center text-slate-400 italic">Memuat data...</td></tr>
+                        <tr><td colspan="4" class="p-8 text-center text-slate-400 italic">Memuat data terbaru...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -137,142 +184,286 @@
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-        import { getFirestore, collection, addDoc, onSnapshot, query } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
         import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 
-        // Inisialisasi Firebase dengan proteksi error
         let db, auth;
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'rri-presensi-manado';
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'rri-presensi-v5';
+        
+        // Link Apps Script URL
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyN_OfL1SspcZFsZ4gtB3D89jdCi2kkdEJ_6hz1DUDCGmp0yX_NaDHvOJUNWWxBQohkhQ/exec";
 
-        try {
-            const firebaseConfigStr = typeof __firebase_config !== 'undefined' ? __firebase_config : '{}';
-            const firebaseConfig = JSON.parse(firebaseConfigStr);
-            
-            if (Object.keys(firebaseConfig).length > 0) {
-                const app = initializeApp(firebaseConfig);
-                db = getFirestore(app);
-                auth = getAuth(app);
-            } else {
-                console.warn("Firebase config is empty. Features will be limited.");
-            }
-        } catch (e) {
-            console.error("Firebase init failed:", e);
-        }
-
-        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyN_OfL1SspcZFsZ4gtB3D89jdCi2kkdEJ_6hz1DUDCGmp0yX_NaDHvOJUNWWxBQohkhQ/exec"; 
-        const fixedLat = "1.4814576265808002";
-        const fixedLng = "124.85062512679279";
-        const googleMapsLink = `https://www.google.com/maps/search/?api=1&query=${fixedLat},${fixedLng}`;
-        const driveFolderLink = "https://drive.google.com/drive/folders/1THXHWb6hx6LlJnZvcsn2FfjuwyotGoIQ?usp=sharing";
-
-        let userAuthenticated = false;
-        let capturedBase64 = null;
         let attendanceData = [];
-        let unsubscribe = null;
         let stream = null;
 
-        const initAuth = async () => {
-            if (!auth) return;
+        const startApp = async () => {
             try {
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
+                // Konfigurasi Firebase dari Environment
+                const configStr = typeof __firebase_config !== 'undefined' ? __firebase_config : '{}';
+                let config = {};
+                
+                try {
+                    config = JSON.parse(configStr);
+                } catch(e) {
+                    console.warn("Firebase config not available yet.");
                 }
-            } catch (error) { 
-                console.error("Auth error:", error); 
+                
+                if (config && config.apiKey) {
+                    const app = initializeApp(config);
+                    db = getFirestore(app);
+                    auth = getAuth(app);
+                    
+                    const initAuth = async () => {
+                        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                            await signInWithCustomToken(auth, __initial_auth_token);
+                        } else {
+                            await signInAnonymously(auth);
+                        }
+                    };
+                    
+                    await initAuth();
+                    onAuthStateChanged(auth, user => {
+                        if (user) listenData();
+                    });
+                } else {
+                    console.log("Running in offline/local mode (No Firebase Config)");
+                    renderRecap();
+                }
+            } catch (e) { 
+                console.error("Initialization Error:", e);
+                showToast("Sistem gagal terhubung", "error");
             }
         };
 
-        if (auth) {
-            onAuthStateChanged(auth, (user) => {
-                if (user) {
-                    userAuthenticated = true;
-                    listenToAttendance();
-                }
-            });
+        function listenData() {
+            if (!auth || !auth.currentUser) return;
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'attendance');
+            onSnapshot(colRef, 
+                (snap) => {
+                    attendanceData = snap.docs.map(doc => doc.data()).sort((a,b) => new Date(b.timestamp) - new Date(a.timestamp));
+                    renderRecap();
+                    filterPersonalHistory();
+                },
+                (error) => console.error("Firestore Listen Error:", error)
+            );
         }
-
-        window.addEventListener('load', () => {
-            initAuth();
-            initCamera();
-            setInterval(() => {
-                const el = document.getElementById('timeStamp');
-                if(el) el.innerText = new Date().toLocaleTimeString('id-ID');
-            }, 1000);
-        });
 
         async function initCamera() {
             try {
                 if (stream) {
-                    stream.getTracks().forEach(track => track.stop());
+                    stream.getTracks().forEach(t => t.stop());
                 }
                 
-                const constraints = {
+                const constraints = { 
                     video: { 
                         facingMode: 'user',
                         width: { ideal: 1280 },
                         height: { ideal: 720 }
-                    }
+                    } 
                 };
-
-                // Coba akses kamera dengan fallback
-                try {
-                    stream = await navigator.mediaDevices.getUserMedia(constraints);
-                } catch (e) {
-                    console.warn("Primary camera failed, trying simple video constraint");
-                    stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                
+                stream = await navigator.mediaDevices.getUserMedia(constraints);
+                const videoEl = document.getElementById('video');
+                
+                if ("srcObject" in videoEl) {
+                    videoEl.srcObject = stream;
+                } else {
+                    videoEl.src = window.URL.createObjectURL(stream);
                 }
                 
-                const videoEl = document.getElementById('video');
-                videoEl.srcObject = stream;
-                
                 videoEl.onloadedmetadata = () => {
-                    videoEl.play().catch(e => console.error("Video play error:", e));
+                    videoEl.play().catch(e => console.error("Auto-play failed:", e));
                 };
 
             } catch (err) { 
-                console.error("Camera access error:", err);
-                showToast("Kamera tidak tersedia atau izin ditolak.", "error"); 
+                console.error("Camera Error:", err);
+                showToast("Gagal mengakses kamera. Mohon izinkan akses di pengaturan browser.", "error"); 
             }
         }
 
-        function listenToAttendance() {
-            if (!userAuthenticated || !db) return;
-            if (unsubscribe) unsubscribe();
+        window.updateLocationUI = () => {
+            const sel = document.getElementById('locationSelect');
+            const addr = sel.options[sel.selectedIndex].getAttribute('data-addr');
+            document.getElementById('liveAddr').innerText = `📍 ${addr}`;
+        };
 
-            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'attendance');
+        async function createWatermarkPhoto(status) {
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+            const sel = document.getElementById('locationSelect');
             
-            unsubscribe = onSnapshot(colRef, (snapshot) => {
-                attendanceData = snapshot.docs.map(doc => doc.data());
-                attendanceData.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-                renderRecap();
-            }, (error) => {
-                console.error("Firestore error:", error);
-            });
+            const locLabel = sel.options[sel.selectedIndex].text;
+            const locAddr = sel.options[sel.selectedIndex].getAttribute('data-addr');
+            
+            const ctx = canvas.getContext('2d');
+            const size = 1000;
+            canvas.width = size; canvas.height = size;
+            
+            // Perhitungan Crop agar hasil foto tidak melebar
+            const videoAspect = video.videoWidth / video.videoHeight;
+            let sourceX = 0, sourceY = 0, sourceWidth = video.videoWidth, sourceHeight = video.videoHeight;
+
+            if (videoAspect > 1) { // Landscape
+                sourceWidth = video.videoHeight;
+                sourceX = (video.videoWidth - video.videoHeight) / 2;
+            } else if (videoAspect < 1) { // Portrait
+                sourceHeight = video.videoWidth;
+                sourceY = (video.videoHeight - video.videoWidth) / 2;
+            }
+
+            // Draw Video Mirror with Correct Proportions (Square Crop)
+            ctx.translate(size, 0); ctx.scale(-1, 1);
+            ctx.drawImage(video, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, size, size);
+            ctx.setTransform(1,0,0,1,0,0);
+
+            // Watermark Box
+            ctx.fillStyle = "rgba(0,0,0,0.75)"; 
+            ctx.fillRect(0, 740, size, 260);
+            
+            // Text Watermark
+            ctx.fillStyle = "white";
+            ctx.font = "bold 44px Arial"; 
+            ctx.fillText(locLabel, 50, 810);
+            
+            ctx.font = "bold 34px Arial"; 
+            ctx.fillStyle = status === 'Masuk' ? "#3b82f6" : "#ec4899";
+            ctx.fillText(`PRESENSI: ${status.toUpperCase()}`, 50, 865);
+            
+            ctx.fillStyle = "#cbd5e1";
+            ctx.font = "24px Arial"; 
+            ctx.fillText(new Date().toLocaleString('id-ID', { dateStyle: 'full', timeStyle: 'medium' }), 50, 915);
+            
+            ctx.fillStyle = "#10b981"; 
+            ctx.font = "bold 22px Arial"; 
+            ctx.fillText(`📍 ${locAddr}`, 50, 960);
+            
+            return canvas.toDataURL('image/jpeg', 0.85);
         }
+
+        window.handlePresence = async (status) => {
+            const name = document.getElementById('nameInput').value.trim();
+            const sel = document.getElementById('locationSelect');
+            
+            if (!name) return showToast("Silakan isi nama lengkap!", "error");
+            
+            const overlay = document.getElementById('loadingOverlay');
+            overlay.style.display = 'flex';
+            document.getElementById('spinner').classList.remove('hidden');
+            document.getElementById('successContent').classList.add('hidden');
+            document.getElementById('loadingText').innerText = "Memproses Absensi...";
+
+            try {
+                const photo = await createWatermarkPhoto(status);
+                const mapLink = sel.options[sel.selectedIndex].getAttribute('data-map');
+                const addr = sel.options[sel.selectedIndex].getAttribute('data-addr');
+                const locLabel = sel.options[sel.selectedIndex].text;
+                const now = new Date();
+                
+                const data = {
+                    nama: name, 
+                    status: status, 
+                    kantor: locLabel, 
+                    tanggal: now.toLocaleDateString('id-ID'),
+                    jam: now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), 
+                    timestamp: now.toISOString(),
+                    foto: photo, 
+                    lokasi: mapLink, 
+                    alamat: addr
+                };
+
+                if (db && auth && auth.currentUser) {
+                    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'attendance'), data);
+                } else {
+                    attendanceData.unshift(data);
+                    renderRecap();
+                }
+
+                if (SCRIPT_URL) {
+                    const fd = new URLSearchParams();
+                    fd.append('nama', data.nama); 
+                    fd.append('tanggal', data.tanggal);
+                    fd.append('jam_masuk', status === 'Masuk' ? data.jam : '-');
+                    fd.append('jam_pulang', status === 'Pulang' ? data.jam : '-');
+                    fd.append('lokasi', mapLink); 
+                    fd.append('foto', photo.split(',')[1]);
+                    
+                    fetch(SCRIPT_URL, { method: 'POST', body: fd, mode: 'no-cors' })
+                        .catch(err => console.error("Sync Error:", err));
+                }
+
+                document.getElementById('spinner').classList.add('hidden');
+                document.getElementById('successContent').classList.remove('hidden');
+                document.getElementById('loadingText').innerText = "";
+
+                setTimeout(() => { 
+                    overlay.style.display = 'none'; 
+                    document.getElementById('nameInput').value = "";
+                    filterPersonalHistory();
+                }, 2500);
+            } catch (e) {
+                overlay.style.display = 'none';
+                console.error("Gagal Simpan:", e);
+                showToast("Terjadi kesalahan sistem", "error");
+            }
+        };
 
         function renderRecap() {
             const body = document.getElementById('recapBody');
-            if (attendanceData.length === 0) {
-                body.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-slate-400 italic">Belum ada data</td></tr>';
-                return;
-            }
-            body.innerHTML = attendanceData.map(item => `
-                <tr class="border-b border-slate-50">
-                    <td class="px-4 py-3">${item.nama || 'Anonim'}</td>
-                    <td class="px-4 py-3">
-                        <span class="px-2 py-0.5 rounded-md text-[10px] ${item.status === 'Masuk' ? 'bg-blue-100 text-blue-600' : 'bg-slate-100 text-slate-600'}">
-                            ${item.status}
+            if (!body) return;
+            
+            body.innerHTML = attendanceData.map(i => `
+                <tr class="border-b hover:bg-slate-50">
+                    <td class="px-4 py-4">
+                        <div class="flex items-center gap-3">
+                            <img src="${i.foto}" class="w-10 h-10 rounded-xl object-cover border shadow-sm cursor-pointer" onclick="window.open('${i.foto}')">
+                            <div class="overflow-hidden">
+                                <p class="truncate font-bold text-slate-800">${i.nama}</p>
+                                <p class="text-[9px] text-blue-500 font-black uppercase">${i.kantor}</p>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-4 py-4">
+                        <span class="px-2 py-0.5 rounded-lg text-[9px] font-black ${i.status==='Masuk'?'bg-blue-100 text-blue-600':'bg-pink-100 text-pink-600'}">
+                            ${i.status.toUpperCase()}
                         </span>
                     </td>
-                    <td class="px-4 py-3 text-slate-400 text-[10px]">${item.tanggal}<br>${item.jam}</td>
-                    <td class="px-4 py-3 text-blue-500 text-[9px]">
-                        <a href="${item.lokasi}" target="_blank" class="underline">Map</a>
+                    <td class="px-4 py-4">
+                        <p class="text-[10px] text-slate-400">${i.tanggal}</p>
+                        <p class="text-[11px] font-bold">${i.jam}</p>
+                    </td>
+                    <td class="px-4 py-4 text-right">
+                        <a href="${i.lokasi}" target="_blank" class="inline-flex items-center gap-1 text-[10px] text-blue-600 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-100 font-bold">
+                            Map
+                        </a>
                     </td>
                 </tr>
-            `).join('');
+            `).join('') || '<tr><td colspan="4" class="p-8 text-center text-slate-300">Belum ada data</td></tr>';
         }
+
+        window.filterPersonalHistory = () => {
+            const nameInput = document.getElementById('nameInput');
+            if (!nameInput) return;
+            
+            const name = nameInput.value.toLowerCase();
+            const container = document.getElementById('personalHistory');
+            const filtered = name ? attendanceData.filter(i => i.nama.toLowerCase().includes(name)) : [];
+            
+            const countEl = document.getElementById('historyCount');
+            if (countEl) countEl.innerText = filtered.length;
+            
+            container.innerHTML = filtered.map(i => `
+                <div class="bg-white p-3 rounded-2xl border flex items-center gap-3 shadow-sm mb-2">
+                    <img src="${i.foto}" class="w-12 h-12 rounded-xl object-cover border">
+                    <div class="flex-1 overflow-hidden">
+                        <div class="flex justify-between items-start">
+                            <p class="text-[10px] font-black ${i.status==='Masuk'?'text-blue-600':'text-pink-600'} uppercase">${i.status} @ ${i.kantor}</p>
+                            <p class="text-[9px] text-slate-400">${i.jam}</p>
+                        </div>
+                        <p class="text-[8px] text-slate-400 truncate mt-0.5">${i.alamat}</p>
+                    </div>
+                </div>
+            `).join('') || (name ? '<p class="text-center text-[10px] py-4 text-slate-400">Tidak ditemukan</p>' : '<p class="text-center text-[10px] py-4 text-slate-300 italic">Masukkan nama...</p>');
+        };
 
         window.toggleView = () => {
             const isRecap = document.getElementById('presensiView').classList.toggle('hidden');
@@ -280,138 +471,38 @@
             document.getElementById('recapIcon').classList.toggle('hidden');
             document.getElementById('backIcon').classList.toggle('hidden');
             document.getElementById('pageTitle').innerText = isRecap ? "Rekapitulasi" : "e-Presensi";
-            
-            if (!isRecap) {
-                initCamera();
-            } else {
-                if (stream) {
-                    stream.getTracks().forEach(track => track.stop());
-                }
-            }
+            if (!isRecap) initCamera();
         };
-
-        window.takeSnapshot = () => {
-            const video = document.getElementById('video');
-            if (!video.videoWidth) return showToast("Kamera belum siap", "error");
-
-            const canvas = document.getElementById('canvas');
-            const ctx = canvas.getContext('2d');
-            
-            canvas.width = 800; 
-            canvas.height = 800;
-            
-            ctx.translate(800, 0); 
-            ctx.scale(-1, 1);
-            ctx.drawImage(video, 0, 0, video.videoWidth, video.videoHeight, 0, 0, 800, 800);
-            ctx.setTransform(1, 0, 0, 1, 0, 0);
-            
-            ctx.fillStyle = "rgba(0,0,0,0.6)"; 
-            ctx.fillRect(0, 640, 800, 160);
-            
-            ctx.fillStyle = "white"; 
-            ctx.font = "bold 26px Arial";
-            ctx.fillText("E-PRESENSI RRI MANADO", 30, 685);
-            
-            ctx.font = "20px Arial";
-            ctx.fillText(`${new Date().toLocaleDateString('id-ID', {weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'})}`, 30, 720);
-            ctx.fillText(`Waktu: ${new Date().toLocaleTimeString('id-ID')}`, 30, 750);
-            
-            ctx.fillStyle = "#93c5fd";
-            ctx.font = "bold 16px Arial";
-            ctx.fillText(`📍 Koordinat: ${fixedLat}, ${fixedLng}`, 30, 780);
-            
-            capturedBase64 = canvas.toDataURL('image/jpeg', 0.8);
-            const preview = document.getElementById('photoPreview');
-            preview.src = capturedBase64;
-            preview.style.display = 'block';
-            video.style.display = 'none';
-            document.getElementById('captureAction').classList.add('hidden');
-            document.getElementById('retakeBtn').classList.remove('hidden');
-            document.getElementById('timeOverlay').classList.add('hidden');
-        };
-
-        window.retakePhoto = () => {
-            capturedBase64 = null;
-            document.getElementById('photoPreview').style.display = 'none';
-            document.getElementById('video').style.display = 'block';
-            document.getElementById('captureAction').classList.remove('hidden');
-            document.getElementById('retakeBtn').classList.add('hidden');
-            document.getElementById('timeOverlay').classList.remove('hidden');
-            initCamera();
-        };
-
-        window.submitAbsence = async (status) => {
-            const name = document.getElementById('nameInput').value.trim();
-            if (!name) return showToast("Masukkan Nama Pegawai!", "error");
-            if (!capturedBase64) return showToast("Ambil Foto Terlebih Dahulu!", "error");
-
-            showToast("Memproses Presensi...");
-            const now = new Date();
-            const data = {
-                nama: name, 
-                status: status, 
-                tanggal: now.toLocaleDateString('id-ID'), 
-                jam: now.toLocaleTimeString('id-ID'),
-                timestamp: now.toISOString(), 
-                foto: capturedBase64,
-                lokasi: googleMapsLink,
-                driveFolder: driveFolderLink,
-                userId: auth?.currentUser?.uid || "anon"
-            };
-
-            try {
-                if (db) {
-                    const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'attendance');
-                    await addDoc(colRef, data);
-                }
-
-                if (SCRIPT_URL) {
-                    const formData = new URLSearchParams();
-                    formData.append('nama', data.nama);
-                    formData.append('tanggal', data.tanggal);
-                    formData.append('jam_masuk', status === 'Masuk' ? data.jam : '-');
-                    formData.append('jam_pulang', status === 'Pulang' ? data.jam : '-');
-                    formData.append('lokasi', data.lokasi);
-                    formData.append('drive_folder', data.driveFolder);
-                    formData.append('foto', data.foto.split(',')[1]); 
-
-                    fetch(SCRIPT_URL, { method: 'POST', body: formData, mode: 'no-cors' })
-                        .catch(e => console.error("Sheet error:", e));
-                }
-
-                showToast("Presensi " + status + " Berhasil!");
-                document.getElementById('nameInput').value = "";
-                retakePhoto();
-            } catch (e) { 
-                console.error("Submit error:", e);
-                showToast("Gagal menyimpan data.", "error"); 
-            }
-        };
-
-        function showToast(msg, type = "success") {
-            const t = document.getElementById('toast');
-            if(!t) return;
-            t.innerText = msg;
-            t.style.backgroundColor = type === "success" ? "#0f172a" : "#ef4444";
-            t.style.opacity = "1";
-            t.style.pointerEvents = "auto";
-            setTimeout(() => {
-                t.style.opacity = "0";
-                t.style.pointerEvents = "none";
-            }, 3000);
-        }
 
         window.downloadCSV = () => {
-            if (attendanceData.length === 0) return;
-            const headers = "Nama,Status,Tanggal,Jam,Lokasi,FolderDrive\n";
-            const rows = attendanceData.map(i => `"${i.nama}",${i.status},${i.tanggal},${i.jam},"${i.lokasi || ''}","${i.driveFolder || ''}"`).join("\n");
-            const blob = new Blob([headers + rows], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
+            const csv = ["Nama,Kantor,Status,Tanggal,Jam,Alamat,LinkMap", ...attendanceData.map(i => `"${i.nama}","${i.kantor}",${i.status},${i.tanggal},${i.jam},"${i.alamat}","${i.lokasi}"`)].join("\n");
             const a = document.createElement('a');
-            a.href = url;
-            a.download = `Rekap_Presensi_RRI.csv`;
+            a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+            a.download = `Rekap_Presensi_RRI.csv`; 
             a.click();
         };
+
+        function showToast(m, t="success") {
+            const el = document.getElementById('toast');
+            el.innerText = m; 
+            el.style.backgroundColor = t==="success"?"#0f172a":"#ef4444";
+            el.style.opacity = "1"; 
+            el.style.pointerEvents = "auto";
+            setTimeout(() => {
+                el.style.opacity="0";
+                el.style.pointerEvents = "none";
+            }, 4000);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            startApp(); 
+            initCamera(); 
+            updateLocationUI();
+            setInterval(() => {
+                const el = document.getElementById('timeStamp');
+                if(el) el.innerText = new Date().toLocaleTimeString('id-ID');
+            }, 1000);
+        });
     </script>
 </body>
 </html>
